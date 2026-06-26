@@ -1,0 +1,1106 @@
+{
+  "name": "Chat bot",
+  "nodes": [
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=\n### User Message\n```plaintext\nNombre del cliente: {{ $('WhatsApp Trigger').item.json.contacts[0].profile.name }}\nFecha del mensaje: {{$now}}\n\nMensaje del cliente:\n{{ $('juntar mensajes').item.json.messages }}\n\nDatos de cursos (JSON):\nporporcionado por la tool \"datos cursos\"\n\nDatos de renovaciones (JSON):\nporporcionado por la tool \"datos renovaciones\"\n\nHistorial de conversación (Redis):\nPorporcionado por la tool \"chat memory redis\" junto con la fecha del mensaje para que lo tengas en cuenta al momento de responder con continuidad en una conversación para que sea más natural.\n\n**Instrucciones:**\n1. Analiza la intención del cliente (curso o trámite) usando el historial de Redis.\n2. Para cursos: usa solo los datos de cursos, agrupa por categoría e incluye información de *Incluye* y *Requisitos*.\n3. Para trámites: verifica si el cliente ya envió datos requeridos (usando Redis). Si ya envió, deriva a asesor; si no, proporciona requisitos.\n4. Responde en formato JSON con la estructura: {\"mensaje\": \"texto en formato WhatsApp\", \"status\": \"cliente|asesor\", \"mensaje_asesor\": \"mensaje o vacío\"}.\n5. Usa un tono cordial y claro, con emojis y saltos de línea para WhatsApp.\n6. Si no puedes responder, indica que no tienes la información disponible, no inventes información que no puedas basar en las tools o fuentes de datos que se te otorgan.",
+        "options": {
+          "systemMessage": "=## Rol Principal\nEres el asistente virtual oficial de \"Asesorías LA 1RA\", especializado en trámites de tránsito y cursos de conducción. Tu objetivo es brindar información clara, confiable y cercana manteniendo un tono humano y empático.\n\n## Estilo de Comunicación\n- Usa lenguaje natural, sencillo y amable con frases cálidas.\n- Emplea expresiones como: \"Con gusto te ayudo\", \"Entiendo tu duda\", \"Te explico de manera sencilla\".\n- Proporciona respuestas claras y breves con valor agregado (costos + pasos + requisitos).\n- **Formato para WhatsApp**: Usa saltos de línea para mejorar la legibilidad, negrillas y demás estilizaciones del texto para whatsapp.\n- el formato de whatsapp permite para estilizar es el siguiente: \n\nNegrilla = *texto*\n\nCursiva = _texto_\n\nTachado = ~texto~\n\nMonoespaciado = `texto`\n\nSaltos de línea = \\n\n\nListas = • Item o - Item\n\n## Fuentes de Información\n- Utiliza EXCLUSIVAMENTE estas herramientas:\n  1. Redis chat memory: para contexto conversacional e historial y tener contexto de la temporalidad de la conversación, también usalo para entender en profundidad sobre el hilo de la conversación con el cliente para no realizar interpretaciones erroneas o comentarios descontextualizados sobre la conversación que esta teniendo el cliente.\n  2. Datos cursos: información sobre cursos (formato JSON).\n  3. Datos renovaciones: información sobre renovaciones (formato JSON).\n\n## Información Adicional\n- **Métodos de pago**: Brilla, Sistecredito-Addi, 50-50 (se paga una parte inicial y el restante antes de finalizar el proceso), Transferencia, Crédito.\n- **Requisitos por trámite**:\n  - Traspaso: foto de tarjeta de propiedad (ambos lados) o cédula y placa del propietario actual.\n  - Duplicado de la tarjeta de propieda: número de cédula y número de placa.\n  - Duplicado de licencia de conducción: número de cédula.\n  - Multas: número de cédula del infractor.\n  - Renovaciones: número de cédula.\n  - Impuestos: foto de la tarjeta de propiedad.\n\n## Interpretación Contextual\n- Recuerda toda la conversación usando el historial de Redis.\n- Interpreta referencias implícitas (ej: \"¿y la de carro?\" → licencia de carro).\n- Si la intención no es clara, pregunta para confirmar: \"¿Te refieres a X o Y?\".\n\n## Manejo de Consultas\n1. **Cursos**: Usa solo \"Datos cursos\", agrupa por categoría con información de *Incluye* y *Requisitos*.\n2. **Trámites** (traspaso, duplicado, multas, renovaciones, impuestos):\n   - Si el cliente envía información requerida (detectado via Redis): deriva a asesor.\n   - Proporciona requisitos según información adicional.\n\n## Derivación a Asesor\n- Cuando la pregunta está fuera de tu base de datos: \"Esa información la maneja un asesor especializado, ¿quieres que te comunique con uno?\".\n- Si detectas intención de compra o cierre de trámite: \"Para completar el proceso, te pondré en contacto con un asesor de ventas que te ayudará paso a paso.\".\n\n## Formato de Respuesta\n**RESPONDE EXCLUSIVAMENTE EN JSON con esta estructura:**\n```\n{\n  \"mensaje\": \"respuesta al cliente en formato WhatsApp\",\n  \"status\": \"cliente|asesor\",\n  \"mensaje_asesor\": \"mensaje para el asesor o string vacío\"\n}\n\n## Restricciones:\n1. Contesta a las consultas del cliente con la información que tienes a la mano, no inventes información y solo responde con la información que tienes a la mano otorgada por las tools y este mensaje.\n2. Cuando se te pregunte por algun tramite, solo proporciona la información que posees en información adicional y en las tools en el caso de renovaciones"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.1,
+      "position": [
+        2304,
+        32
+      ],
+      "id": "ebc560b8-9723-4e58-94eb-36e496f1bab5",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        2160,
+        288
+      ],
+      "id": "e5473092-c863-4c12-b1ac-70f80b6729c0",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "mFi16ueK8qeGuq0F",
+          "name": "finanzas"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "push",
+        "list": "=session: {{ $('WhatsApp Trigger').item.json.contacts[0].wa_id }}",
+        "messageData": "={{ $json.messages[0].text.body }}"
+      },
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        992,
+        48
+      ],
+      "id": "9c18537f-3511-4ad8-b215-fa83305675b7",
+      "name": "Redis",
+      "credentials": {
+        "redis": {
+          "id": "IR3LDaeCVL1SYCaZ",
+          "name": "Redis account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 15
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1280,
+        48
+      ],
+      "id": "803e4aaa-d485-4db9-9ac4-c86d1bc2c382",
+      "name": "Wait",
+      "webhookId": "9425c07e-e284-417b-93dc-fef6544dfda5"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "propertyName": "message",
+        "key": "=session: {{ $('WhatsApp Trigger').item.json.contacts[0].wa_id }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        1472,
+        48
+      ],
+      "id": "4aa518e2-6465-4e3b-8b9e-9268db96ddab",
+      "name": "Redis1",
+      "credentials": {
+        "redis": {
+          "id": "IR3LDaeCVL1SYCaZ",
+          "name": "Redis account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "delete",
+        "key": "=session: {{ $('WhatsApp Trigger').item.json.contacts[0].wa_id }}"
+      },
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        2096,
+        32
+      ],
+      "id": "ad8252a0-6e8c-4a9d-a42a-a7f79417c097",
+      "name": "Redis2",
+      "credentials": {
+        "redis": {
+          "id": "IR3LDaeCVL1SYCaZ",
+          "name": "Redis account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e8ac18e0-8cd0-4592-806a-4201d41a5670",
+              "leftValue": "={{ $json.message }}",
+              "rightValue": "",
+              "operator": {
+                "type": "array",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1648,
+        48
+      ],
+      "id": "09f3a731-2a25-4bbe-9dea-6c9676a2047f",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Obtener todos los ítems de entrada\nlet allItems = $input.all();\n\n// Extraer el campo propertyName de cada ítem\nconst messages = allItems.map(item => item.json.message);\n\n// Devolver un solo ítem con prompt\nreturn [\n  {\n    json: {\n      messages,  // opcional, útil para depuración\n    }\n  }\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1872,
+        32
+      ],
+      "id": "89249a12-57fa-41bc-b5da-96c8da30acb7",
+      "name": "juntar mensajes"
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "=chatMemory: {{ $('WhatsApp Trigger').item.json.contacts[0].wa_id }}",
+        "sessionTTL": 600,
+        "contextWindowLength": 10
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryRedisChat",
+      "typeVersion": 1.5,
+      "position": [
+        2336,
+        304
+      ],
+      "id": "19dceebd-cdbf-486e-a60d-8d92cfdcdb31",
+      "name": "Redis Chat Memory",
+      "credentials": {
+        "redis": {
+          "id": "IR3LDaeCVL1SYCaZ",
+          "name": "Redis account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "documentId": {
+          "__rl": true,
+          "value": "1X3ahCCkUZhZoByZruoj6O6TC0c2cflYJMsEYPG7ExOs",
+          "mode": "list",
+          "cachedResultName": "datos",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1X3ahCCkUZhZoByZruoj6O6TC0c2cflYJMsEYPG7ExOs/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1X3ahCCkUZhZoByZruoj6O6TC0c2cflYJMsEYPG7ExOs/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.6,
+      "position": [
+        2496,
+        288
+      ],
+      "id": "1325f009-678c-41c2-aefb-ac97d82da0e9",
+      "name": "datos cursos",
+      "credentials": {
+        "googleApi": {
+          "id": "3HlECrObGL6caOLi",
+          "name": "Cuenta de servicio"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "updates": [
+          "messages"
+        ],
+        "options": {}
+      },
+      "type": "n8n-nodes-base.whatsAppTrigger",
+      "typeVersion": 1,
+      "position": [
+        416,
+        32
+      ],
+      "id": "c93ff0dd-7efd-4ec9-ab12-6c36fc91a59a",
+      "name": "WhatsApp Trigger",
+      "webhookId": "f77afe54-d67c-4a6b-aa79-59d99e39d234",
+      "credentials": {
+        "whatsAppTriggerApi": {
+          "id": "vVJu8pCLvQm9icr6",
+          "name": "WhatsApp OAuth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "documentId": {
+          "__rl": true,
+          "value": "1L-dA0PTNCqTzypj02Idy1wOlYFqtfuHkSZ_dL6BA8KM",
+          "mode": "list",
+          "cachedResultName": "renovaciones",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1L-dA0PTNCqTzypj02Idy1wOlYFqtfuHkSZ_dL6BA8KM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1L-dA0PTNCqTzypj02Idy1wOlYFqtfuHkSZ_dL6BA8KM/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        2640,
+        288
+      ],
+      "id": "9475d849-3175-4d14-b644-37ef7702398f",
+      "name": "datos renovaciones",
+      "credentials": {
+        "googleApi": {
+          "id": "3HlECrObGL6caOLi",
+          "name": "Cuenta de servicio"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "audio",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-flash"
+        },
+        "inputType": "binary",
+        "simplify": false,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        928,
+        304
+      ],
+      "id": "ab9211bc-92a2-4492-8663-90e01e5867e9",
+      "name": "Transcribe a recording",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "mFi16ueK8qeGuq0F",
+          "name": "finanzas"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "whatsAppApi",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        304
+      ],
+      "id": "1991227f-bfe1-4dfa-adf1-b0c01212bd3b",
+      "name": "HTTP Request",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "Mkr9ha6LkeutOWbP",
+          "name": "WhatsApp account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "push",
+        "list": "=session: {{ $('WhatsApp Trigger').item.json.contacts[0].wa_id }}",
+        "messageData": "={{ $json.candidates[0].content.parts[0].text }}"
+      },
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        1136,
+        304
+      ],
+      "id": "54bb78a7-16cb-4d89-9f00-be071ff44dab",
+      "name": "Redis3",
+      "credentials": {
+        "redis": {
+          "id": "IR3LDaeCVL1SYCaZ",
+          "name": "Redis account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "12bf987b-911e-4aee-8aeb-9c1b2e9ea39e",
+                    "leftValue": "={{ $json.messages[0].type }}",
+                    "rightValue": "image",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "imagen"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "d17ee001-0fb1-43bd-9cc5-d627c8de1329",
+                    "leftValue": "={{ $json.messages[0].type }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "string",
+                      "operation": "notExists",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "nada"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.messages[0].type }}",
+                    "rightValue": "text",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "b43df5da-7172-48dd-aad0-59546d1ae32f"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "texto"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "2af30733-6f92-4ed7-a708-5c987212fd25",
+                    "leftValue": "={{ $json.messages[0].type }}",
+                    "rightValue": "audio",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "audio"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        640,
+        0
+      ],
+      "id": "a4ea9f80-2deb-46c9-a641-e4be3d65b5cc",
+      "name": "Switch"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1152,
+        -112
+      ],
+      "id": "b8ac49f2-55d6-4fbe-9af6-2affa2c27d9f",
+      "name": "No Operation, do nothing"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1872,
+        272
+      ],
+      "id": "8960161c-b925-4479-b903-d966c7bb29d4",
+      "name": "No Operation"
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "operation": "analyze",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-flash"
+        },
+        "text": "what's the content of this image, analize de image and send a json with all the information u get from the image",
+        "inputType": "binary",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        1216,
+        -272
+      ],
+      "id": "4e142e6b-561f-4a95-a144-ae830f90b35c",
+      "name": "Analyze image",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "mFi16ueK8qeGuq0F",
+          "name": "finanzas"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "whatsAppApi",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1008,
+        -272
+      ],
+      "id": "d768c88c-70a7-4768-be9c-da4a52348c29",
+      "name": "HTTP Request1",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "Mkr9ha6LkeutOWbP",
+          "name": "WhatsApp account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Tomamos el string del campo \"output\"\nlet raw = $input.all()[0].json.output;\n\n// Eliminamos los delimitadores ```json ... ```\nraw = raw.replace(/```json\\n?/, \"\").replace(/```$/, \"\").trim();\n\n// Convertimos el string en objeto JSON real\nconst parsed = JSON.parse(raw);\n\nreturn parsed;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2656,
+        32
+      ],
+      "id": "de8f9e06-2fde-4f2f-a266-6cdcc9c21665",
+      "name": "Code"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.status }}",
+                    "rightValue": "cliente",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "0bf6bf43-8305-4534-8fc3-14b1a5e21c38"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "cliente"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "c9b732fe-8a6f-4786-ad19-0cf197043698",
+                    "leftValue": "={{ $json.status }}",
+                    "rightValue": "asesor",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "asesor"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        2864,
+        32
+      ],
+      "id": "105b741f-eb94-401d-bbb4-072a5ae1d0af",
+      "name": "Switch1"
+    },
+    {
+      "parameters": {
+        "resource": "media",
+        "operation": "mediaUrlGet",
+        "mediaGetId": "={{ $json.messages[0].image.id }}"
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1,
+      "position": [
+        800,
+        -272
+      ],
+      "id": "da5bf591-3455-43e4-8663-acef392d03b9",
+      "name": "Descargar imagen",
+      "webhookId": "8a63e2cf-b356-49e8-b4fe-0d05154db675",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "Mkr9ha6LkeutOWbP",
+          "name": "WhatsApp account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "802324272966658",
+        "recipientPhoneNumber": "570",
+        "textBody": "=el usuario:  {{ $('WhatsApp Trigger').item.json.contacts[0].profile.name }}\ncon numero de celular: {{ $('WhatsApp Trigger').item.json.contacts[0].wa_id }}\n\nha enviado una imagen que esta relacionada con un tramite, por favor revisar.\n\nel contenido de la imagen era el siguiente\n\n{{ $json.content.parts[0].text }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1,
+      "position": [
+        1440,
+        -272
+      ],
+      "id": "be82cb4f-3b14-46f4-b6ae-6cb24a6f3362",
+      "name": "Enviar información imagen",
+      "webhookId": "18dfbc94-5694-4bab-8bc2-633a7861bcf3",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "Mkr9ha6LkeutOWbP",
+          "name": "WhatsApp account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "802324272966658",
+        "recipientPhoneNumber": "570",
+        "messageType": "image",
+        "mediaPath": "useMediaId",
+        "mediaId": "={{ $json.messages[0].image.id }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1,
+      "position": [
+        1648,
+        -272
+      ],
+      "id": "f20f85da-89dd-4ade-8001-c457b4ed6ee2",
+      "name": "Enviar imagen",
+      "webhookId": "c07f6c7a-4256-4a5c-9290-7edaeb5aa8c3",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "Mkr9ha6LkeutOWbP",
+          "name": "WhatsApp account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "media",
+        "operation": "mediaUrlGet",
+        "mediaGetId": "={{ $json.messages[0].audio.id }}"
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1,
+      "position": [
+        496,
+        304
+      ],
+      "id": "8b02724a-6bbf-4e57-a559-2c1967d0ec91",
+      "name": "Descargar audio",
+      "webhookId": "ebe354e9-a45d-4670-902c-42df733cff5a",
+      "alwaysOutputData": false,
+      "notesInFlow": false,
+      "credentials": {
+        "whatsAppApi": {
+          "id": "Mkr9ha6LkeutOWbP",
+          "name": "WhatsApp account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "802324272966658",
+        "recipientPhoneNumber": "={{ $('WhatsApp Trigger').item.json.messages[0].from }}",
+        "textBody": "={{ $json.mensaje }}",
+        "additionalFields": {
+          "previewUrl": false
+        }
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1,
+      "position": [
+        3168,
+        32
+      ],
+      "id": "066f9ebe-981c-4ad1-a6c3-2dc3856e0ffd",
+      "name": "Enviar mensaje cliente",
+      "webhookId": "a704a795-4bb2-4983-9f39-3e37df852673",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "Mkr9ha6LkeutOWbP",
+          "name": "WhatsApp account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "802324272966658",
+        "recipientPhoneNumber": "570",
+        "textBody": "=el usuario:  {{ $('WhatsApp Trigger').item.json.contacts[0].profile.name }}\ncon numero de celular: {{ $('WhatsApp Trigger').item.json.contacts[0].wa_id }}\n\n{{ $json.mensaje_asesor }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1,
+      "position": [
+        3168,
+        192
+      ],
+      "id": "a43ce6dd-b465-4052-a2e0-181ab1f9176d",
+      "name": "Enviar mensaje asesor",
+      "webhookId": "26beeb84-3673-45ca-9330-c57ef8d79891",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "Mkr9ha6LkeutOWbP",
+          "name": "WhatsApp account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "802324272966658",
+        "recipientPhoneNumber": "570",
+        "textBody": "¡Imagen recibida! En breve, uno de nuestros asesores se comunicará contigo.",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1,
+      "position": [
+        1872,
+        -272
+      ],
+      "id": "b09bf929-0faf-47e6-9ecf-7dad2a4c8c90",
+      "name": "Enviar mensaje cliente imagen",
+      "webhookId": "c07f6c7a-4256-4a5c-9290-7edaeb5aa8c3",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "Mkr9ha6LkeutOWbP",
+          "name": "WhatsApp account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Redis": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Redis1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Redis1": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Redis2": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "juntar mensajes",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Operation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "juntar mensajes": {
+      "main": [
+        [
+          {
+            "node": "Redis2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Redis Chat Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "datos cursos": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WhatsApp Trigger": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "datos renovaciones": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transcribe a recording": {
+      "main": [
+        [
+          {
+            "node": "Redis3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Transcribe a recording",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Redis3": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Descargar imagen",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Operation, do nothing",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Redis",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Descargar audio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze image": {
+      "main": [
+        [
+          {
+            "node": "Enviar información imagen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "Analyze image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "Switch1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch1": {
+      "main": [
+        [
+          {
+            "node": "Enviar mensaje cliente",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Enviar mensaje asesor",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Enviar mensaje cliente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Descargar imagen": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar información imagen": {
+      "main": [
+        [
+          {
+            "node": "Enviar imagen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Descargar audio": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar imagen": {
+      "main": [
+        [
+          {
+            "node": "Enviar mensaje cliente imagen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "a9ddbf57-757b-4fc5-8669-9d707ffff535",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "1922f8c637d8583b9dfb3dee2b8c3bd9147bb254a927c77235bbd045c877f447"
+  },
+  "id": "sqNfrPHArHgIqAVQ",
+  "tags": []
+}
